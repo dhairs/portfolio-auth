@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getAdminAuth } from "@/lib/firebase-admin";
+import {
+  buildClearSessionCookieOptions,
+  buildClearSessionHintCookieOptions,
+} from "@/lib/session-cookies";
 
 export const dynamic = "force-dynamic";
 
@@ -31,21 +35,8 @@ export async function GET() {
     
     // Clean up invalid cookie if verification failed
     try {
-      const cookieOptions: any = {
-        name: "__session",
-        value: "",
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax" as const,
-        path: "/",
-        maxAge: 0,
-      };
-
-      if (process.env.COOKIE_DOMAIN) {
-        cookieOptions.domain = process.env.COOKIE_DOMAIN;
-      }
-
-      cookieStore.set(cookieOptions);
+      cookieStore.set(buildClearSessionCookieOptions());
+      cookieStore.set(buildClearSessionHintCookieOptions());
     } catch (cookieError) {
       console.error("Failed to clear invalid cookie:", cookieError);
     }
