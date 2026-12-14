@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getAdminAuth } from "@/lib/firebase-admin";
+import {
+  buildClearSessionCookieOptions,
+  buildClearSessionHintCookieOptions,
+  buildSessionCookieOptions,
+  buildSessionHintCookieOptions,
+  SESSION_MAX_AGE_SECONDS,
+} from "@/lib/session-cookies";
 
 export async function POST(request: NextRequest) {
   const cookieStore = await cookies();
@@ -12,7 +19,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Set session expiration to 5 days
-    const expiresIn = 5 * 24 * 60 * 60 * 1000;
+    const expiresIn = SESSION_MAX_AGE_SECONDS * 1000;
 
     // Create the session cookie
     const adminAuth = getAdminAuth();
@@ -20,25 +27,12 @@ export async function POST(request: NextRequest) {
       expiresIn,
     });
 
-    const cookieOptions: any = {
-      name: "__session",
-      value: sessionCookie,
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax" as const,
-      path: "/",
-      maxAge: 5 * 24 * 60 * 60, // 5 days in seconds
-    };
-
-    if (process.env.COOKIE_DOMAIN) {
-      cookieOptions.domain = process.env.COOKIE_DOMAIN;
-    }
-
-    // Set the cookie
-    cookieStore.set(cookieOptions);
+    // Set the HttpOnly session cookie and non-HttpOnly session hint cookie
+    cookieStore.set(buildSessionCookieOptions(sessionCookie));
+    cookieStore.set(buildSessionHintCookieOptions());
 
     return NextResponse.json({ status: "success" });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Session creation error:", error);
     return NextResponse.json(
       { error: "Unauthorized session creation" },
@@ -50,25 +44,11 @@ export async function POST(request: NextRequest) {
 export async function DELETE() {
   const cookieStore = await cookies();
   try {
-    
-    const cookieOptions: any = {
-      name: "__session",
-      value: "",
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax" as const,
-      path: "/",
-      maxAge: 0, // Expire immediately
-    };
-
-    if (process.env.COOKIE_DOMAIN) {
-      cookieOptions.domain = process.env.COOKIE_DOMAIN;
-    }
-
-    cookieStore.set(cookieOptions);
+    cookieStore.set(buildClearSessionCookieOptions());
+    cookieStore.set(buildClearSessionHintCookieOptions());
 
     return NextResponse.json({ status: "success" });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Session deletion error:", error);
     return NextResponse.json(
       { error: "Failed to delete session" },
